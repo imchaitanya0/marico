@@ -5,3 +5,4 @@ __pycache__/
 *.docx
 *.md
 .coverage
+orders_outbox.json

@@ -134,5 +134,8 @@ class TaskStore:
     def cancel(self, task_id: str) -> Task:
         return self._move(task_id, TaskStatus.CANCELLED)
 
+    def all(self) -> list[Task]:
+        return list(self._tasks.values())
+
     def open_in_queue(self, queue: str) -> list[Task]:
         return [t for t in self._tasks.values() if t.owner_queue == queue and t.status in _ACTIVE]

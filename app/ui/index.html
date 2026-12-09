@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marico AI Telecalling Demo</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mut:#667085;--line:#e3e7ee;--acc:#0b6e4f;--warn:#b54708}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0 12px 0 0}select,input,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+button{cursor:pointer}button.p{background:var(--acc);color:#fff;border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}
+button.rec{background:#b42318;color:#fff;border-color:#b42318}
+main{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;padding:14px 20px}@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 8px}
+#chat{height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.m{max-width:85%;padding:8px 11px;border-radius:10px}.agent{background:#e7f4ee;align-self:flex-start}.retailer{background:#eef1f6;align-self:flex-end}
+.m small{display:block;color:var(--mut);font-size:11px}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
+table{width:100%;border-collapse:collapse}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+pre{margin:0;max-height:220px;overflow:auto;font-size:12px;background:#0f172a;color:#d1e0ff;padding:10px;border-radius:8px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef1f6;font-size:12px;margin-right:4px}.warn{color:var(--warn)}
+</style></head><body>
+<header><h1>Marico AI Telecalling</h1>
+<select id="ret"></select><button class="p" id="start">Start call</button><button id="end" disabled>Hang up</button>
+<span id="status" class="pill">idle</span><span id="health" class="pill"></span></header>
+<main>
+<section class="card"><h2>Conversation</h2><div id="chat"></div>
+<div class="row"><button id="mic" disabled>Hold to talk</button><input id="txt" placeholder="or type what the retailer says" disabled><button id="send" disabled>Send</button></div>
+<div id="note" class="warn" style="margin-top:6px;font-size:12px"></div></section>
+<section style="display:grid;gap:14px;align-content:start">
+<div class="card"><h2>Call</h2><div id="callinfo">No active call</div></div>
+<div class="card"><h2>Live order</h2><div id="order">-</div></div>
+<div class="card"><h2>Tasks (callback, complaint, escalation...)</h2><div id="tasks">-</div></div>
+<div class="card"><h2>Order JSON / events</h2><pre id="json">-</pre></div>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);let callId=null,rec=null,chunks=[],audioEl=null;
+const api=async(p,o)=>{const r=await fetch('/api'+p,o);if(!r.ok)throw new Error((await r.text()).slice(0,200));return r.json()};
+const post=(p,b)=>api(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})});
+function bubble(role,text,meta){const d=document.createElement('div');d.className='m '+role;d.textContent=text;
+ if(meta){const s=document.createElement('small');s.textContent=meta;d.appendChild(s)}$('chat').appendChild(d);$('chat').scrollTop=1e9}
+function speak(r){if(r.audio_b64){audioEl=new Audio('data:audio/wav;base64,'+r.audio_b64);audioEl.play().catch(()=>{});}
+ else if(r.reply&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(r.reply);speechSynthesis.speak(u)}
+ $('note').textContent=r.tts_error?'TTS unavailable for this turn: using browser voice (quality limited).':''}
+function cell(tr,t,h){const c=document.createElement(h?'th':'td');c.textContent=t;tr.appendChild(c)}
+async function refresh(){if(!callId)return;const s=await api('/calls/'+callId);
+ $('status').textContent=s.call_state+' / '+s.conv_state;
+ $('callinfo').textContent=s.retailer.name+' ('+s.retailer.id+', '+s.retailer.city+') | language '+s.language+(s.language!==s.retailer.language?' (fallback from '+s.retailer.language+')':'')+' | tier '+s.language_tier+(s.end_reason?' | ended: '+s.end_reason:'');
+ const o=s.order,box=$('order');box.textContent='';
+ if(o){const t=document.createElement('table');const h=document.createElement('tr');['SKU','Qty','Price','Value'].forEach(x=>cell(h,x,1));t.appendChild(h);
+  o.lines.forEach(l=>{const r=document.createElement('tr');[l.sku,l.qty,l.unit_price,l.line_value].forEach(x=>cell(r,x));t.appendChild(r)});box.appendChild(t);
+  const m=document.createElement('div');m.textContent='Total '+o.order_value+' | status '+o.status+(o.subject_to_distributor_confirmation?' | subject to distributor confirmation':'');box.appendChild(m)}
+ $('tasks').textContent=s.tasks.length?s.tasks.map(t=>t.type+' ['+t.priority+'] '+t.reason).join('\n'):'none';$('tasks').style.whiteSpace='pre-wrap';
+ $('json').textContent=JSON.stringify({submitted_orders:s.submitted_orders,order:s.order,events:s.events.slice(-12)},null,1);
+ const live=s.call_state!=='ENDED';['mic','txt','send','end'].forEach(i=>$(i).disabled=!live||(i==='mic'&&!$('mic').dataset.ok));
+ if(!live){$('start').disabled=false}}
+async function turn(r){if(r.user_text!==undefined)bubble('retailer',r.user_text||'(unintelligible)','confidence '+r.confidence);
+ if(r.reply){bubble('agent',r.reply);speak(r)}await refresh()}
+$('start').onclick=async()=>{$('chat').textContent='';$('start').disabled=true;try{const r=await post('/calls',{retailer_id:$('ret').value});callId=r.call_id;
+ if(r.reply){bubble('agent',r.reply);speak(r)}else bubble('agent','(call blocked: retailer is on Do-Not-Call)');await refresh()}catch(e){$('note').textContent=e.message;$('start').disabled=false}};
+$('end').onclick=async()=>{await post('/calls/'+callId+'/end');await refresh()};
+async function sendText(){const t=$('txt').value.trim();if(!t)return;$('txt').value='';try{await turn(await post('/calls/'+callId+'/text',{text:t}))}catch(e){$('note').textContent=e.message}}
+$('send').onclick=sendText;$('txt').onkeydown=e=>{if(e.key==='Enter')sendText()};
+async function initMic(){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(st);$('mic').dataset.ok='1';
+ rec.ondataavailable=e=>chunks.push(e.data);
+ rec.onstop=async()=>{const b=new Blob(chunks,{type:rec.mimeType});chunks=[];$('mic').classList.remove('rec');
+  try{await turn(await(await fetch('/api/calls/'+callId+'/audio',{method:'POST',headers:{'content-type':rec.mimeType},body:b})).json())}catch(e){$('note').textContent=e.message}};
+ }catch(e){$('note').textContent='Microphone unavailable: type instead.'}}
+const down=()=>{if(rec&&rec.state==='inactive'){if(audioEl)audioEl.pause();speechSynthesis&&speechSynthesis.cancel();rec.start();$('mic').classList.add('rec');$('mic').textContent='Listening...'}};
+const up=()=>{if(rec&&rec.state==='recording'){rec.stop();$('mic').textContent='Hold to talk'}};
+$('mic').onmousedown=down;$('mic').onmouseup=up;$('mic').onmouseleave=up;$('mic').ontouchstart=e=>{e.preventDefault();down()};$('mic').ontouchend=up;
+(async()=>{const h=await api('/health');$('health').textContent='LLM '+h.llm+' | STT '+(h.stt?'on':'off')+' | TTS '+(h.tts?'on':'off');
+ (await api('/retailers')).forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=r.id+' '+r.name+' ('+r.language+')'+(r.dnc?' [DNC]':'');$('ret').appendChild(o)});
+ $('ret').value='R003';initMic()})();
+</script></body></html>

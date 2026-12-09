@@ -80,6 +80,9 @@ class Outbox:
         if self._path:
             self._path.write_text(json.dumps({k: o.to_dict() for k, o in self._orders.items()}))
 
+    def all(self) -> list[Order]:
+        return list(self._orders.values())
+
     def get(self, order_id: str) -> Order:
         return self._orders[order_id]
 

@@ -1,7 +1,7 @@
 """Language capability table and fallback policy (architecture.md 13.6).
 
-PROVISIONAL: tiers are assumptions until verified in Phase 4 against the real STT/TTS
-providers (Assamese and Odia especially). Nothing here claims verified coverage.
+Verified live 2026-12-10: Odia STT+TTS work; Assamese has STT but no TTS (hence Hindi fallback).
+Other tiers remain provisional until a native speaker reviews real calls.
 """
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ CAPABILITIES: dict[str, LanguageCapability] = {
     "Kannada": LanguageCapability(True, True, Tier.DEGRADED),
     "Malayalam": LanguageCapability(True, True, Tier.DEGRADED),
     "Bengali": LanguageCapability(True, True, Tier.DEGRADED),
-    "Odia": LanguageCapability(True, True, Tier.DEGRADED),  # unverified
+    "Odia": LanguageCapability(True, True, Tier.DEGRADED),  # STT+TTS verified live 2026-12-10
     "Assamese": LanguageCapability(True, False, Tier.NONE),  # TTS coverage doubtful
 }
 
