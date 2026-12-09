@@ -1,0 +1,29 @@
+"""Runtime settings. Secrets are never included in repr/str output."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Settings:
+    sarvam_api_key: str | None = field(default=None, repr=False)
+    anthropic_api_key: str | None = field(default=None, repr=False)
+    inventory_max_age_days: int = 2
+
+    @classmethod
+    def from_env_file(cls, path: str | Path) -> "Settings":
+        """Read KEY=VALUE lines. A missing file yields empty settings; empty values mean unset."""
+        values: dict[str, str] = {}
+        p = Path(path)
+        if p.is_file():
+            for raw in p.read_text().splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, _, val = line.partition("=")
+                values[key.strip()] = val.strip()
+        return cls(
+            sarvam_api_key=values.get("SARVAM_API_KEY") or None,
+            anthropic_api_key=values.get("ANTHROPIC_API_KEY") or None,
+        )
