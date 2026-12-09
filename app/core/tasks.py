@@ -63,10 +63,20 @@ class TaskStore:
     ESCALATION_SLA = timedelta(hours=4)
     COMPLAINT_SLA = timedelta(hours=24)
 
-    def __init__(self, ds: Dataset, suppression: SuppressionList):
-        self._ds, self._sup = ds, suppression
+    def __init__(self, ds: Dataset, suppression: SuppressionList, repo=None):
+        """`repo` (optional, e.g. DbTaskRepo) loads existing tasks and persists every change."""
+        self._ds, self._sup, self._repo = ds, suppression, repo
         self._tasks: dict[str, Task] = {}
-        self._ids = itertools.count(1)
+        start = 1
+        if repo is not None:
+            for t in repo.load_all():
+                self._tasks[t.task_id] = t
+                start = max(start, int(t.task_id.split("-")[1]) + 1)
+        self._ids = itertools.count(start)
+
+    def _persist(self, t: Task) -> None:
+        if self._repo is not None:
+            self._repo.save(t)
 
     def _new(self, type_, retailer_id, call_id, now, priority, reason, details, due_at) -> Task:
         r = self._ds.retailers.get(retailer_id)
@@ -78,6 +88,7 @@ class TaskStore:
         )
         t.history.append((TaskStatus.OPEN, now))
         self._tasks[t.task_id] = t
+        self._persist(t)
         return t
 
     def create_callback(self, retailer_id, call_id, now, due_at: datetime | None = None, note: str = "") -> Task:
@@ -116,11 +127,13 @@ class TaskStore:
             raise TaskError(f"illegal transition {t.status.value} -> {to.value}")
         t.status = to
         t.history.append((to, datetime.now()))
+        self._persist(t)
         return t
 
     def assign(self, task_id: str, owner: str) -> Task:
         t = self._move(task_id, TaskStatus.ASSIGNED)
         t.owner = owner
+        self._persist(t)
         return t
 
     def start(self, task_id: str) -> Task:
@@ -129,6 +142,7 @@ class TaskStore:
     def complete(self, task_id: str, outcome: str) -> Task:
         t = self._move(task_id, TaskStatus.DONE)
         t.outcome = outcome
+        self._persist(t)
         return t
 
     def cancel(self, task_id: str) -> Task:

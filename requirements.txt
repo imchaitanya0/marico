@@ -4,5 +4,7 @@ httpx
 python-multipart
 openpyxl
 pandas
+psycopg[binary]
+pixeltable-pgserver  # embedded PostgreSQL for local dev/tests when DATABASE_URL is unset
 pytest
 pytest-cov

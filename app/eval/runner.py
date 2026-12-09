@@ -19,6 +19,9 @@ from app.core.eligibility import SuppressionList
 from app.core.inventory import StockCheck
 from app.core.oms import MockOMS, Outbox
 from app.core.tasks import TaskStore, TaskType
+from app.db.database import Database
+from app.db.seed import seed_dataset
+from app.db.stores import CallStore, DbInventory, DbOrderStore, DbSuppressionRepo, DbTaskRepo
 from app.eval.invariants import check_invariants
 
 NOW = datetime(2026, 12, 9, 15, 30)
@@ -60,17 +63,70 @@ class EvalInventory:
         return StockCheck(distributor_id, sku, units, "snapshot", self.as_of, self.stale, False)
 
 
+_BACKEND: dict = {"factory": None}
+
+
+class TempDatabases:
+    """Hands out a fresh, empty PostgreSQL schema per World and drops them all on cleanup()."""
+
+    def __init__(self, url: str):
+        self.url, self._made = url, []
+
+    def __call__(self) -> Database:
+        db = Database.temporary(self.url)
+        self._made.append(db)
+        return db
+
+    def cleanup(self) -> None:
+        for db in self._made:
+            db.drop()
+        self._made.clear()
+
+
+def use_db_backend(factory: "Callable[[], Database] | None") -> None:
+    """Make every new World store its data in PostgreSQL (the production path); None = in-memory objects."""
+    _BACKEND["factory"] = factory
+
+
 class World:
     """Fresh stores per scenario so scenarios cannot influence each other."""
 
     def __init__(self, ds: Dataset, sink: Callable[[dict], None] | None = None):
-        self.ds, self.sink = ds, sink
-        self.inventory = EvalInventory(ds)
+        self.ds = ds
         self.oms = MockOMS()
-        self.outbox = Outbox(self.oms)
-        self.suppression = SuppressionList()
-        self.tasks = TaskStore(ds, self.suppression)
+        self.db: Database | None = None
+        if _BACKEND["factory"] is not None:
+            self.db = _BACKEND["factory"]()
+            seed_dataset(self.db, ds)
+            self.inventory = DbInventory(self.db, NOW.date())
+            self.order_store = DbOrderStore(self.db)
+            self.outbox = Outbox(self.oms, store=self.order_store)
+            self.suppression = SuppressionList(DbSuppressionRepo(self.db))
+            self.tasks = TaskStore(ds, self.suppression, DbTaskRepo(self.db))
+            calls = CallStore(self.db)
+            self.sink = (lambda ev: (calls(ev), sink(ev))) if sink else calls
+        else:
+            self.inventory = EvalInventory(ds)
+            self.outbox = Outbox(self.oms)
+            self.suppression = SuppressionList()
+            self.tasks = TaskStore(ds, self.suppression)
+            self.sink = sink
         self.sessions: list[CallSession] = []
+
+    def db_mismatches(self) -> list[str]:
+        """With a database backend, the stored orders and tasks must equal the in-memory view."""
+        if self.db is None:
+            return []
+        bad = []
+        stored = {o.order_id: o.to_dict() for o in self.order_store.load_all()}
+        live = {o.order_id: o.to_dict() for o in self.outbox.all()}
+        if stored != live:
+            bad.append("database copy of orders differs from the outbox")
+        stored_t = {t.task_id: (t.type, t.status, t.call_id) for t in DbTaskRepo(self.db).load_all()}
+        live_t = {t.task_id: (t.type, t.status, t.call_id) for t in self.tasks.all()}
+        if stored_t != live_t:
+            bad.append("database copy of tasks differs from the task store")
+        return bad
 
     def session(self, retailer_id: str, call_id: str) -> CallSession:
         s = CallSession(self.ds, self.inventory, self.outbox, self.tasks, self.suppression, retailer_id, call_id, NOW,
@@ -187,6 +243,7 @@ def run_scenario(ds: Dataset, sc: Scenario, sink: Callable[[dict], None] | None 
     out = play(ds, sc, sink)
     failures = list(out.drift)
     failures += check_invariants(out.world.sessions, out.world.outbox, {out.session.call_id: out.replies})
+    failures += out.world.db_mismatches()
     failures += sc.check(out)
     return Result(sc.id, sc.name, sc.group, not failures, failures, sc.pass_criteria, len(sc.steps), len(out.orders),
                   len(out.world.tasks.all()), list(out.orders))

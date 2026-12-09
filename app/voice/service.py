@@ -32,10 +32,10 @@ class CallService:
     def __init__(self, ds: Dataset, inventory: InventoryProvider, outbox: Outbox, tasks: TaskStore,
                  suppression: SuppressionList, llm: LLMClient, stt, tts,
                  clock: Callable[[], datetime] = datetime.now,
-                 event_sink: Callable[[dict], None] | None = None):
+                 event_sink: Callable[[dict], None] | None = None, call_store=None):
         self.ds, self.inventory, self.outbox, self.tasks, self.suppression = ds, inventory, outbox, tasks, suppression
         self.llm, self.stt, self.tts, self._clock = llm, stt, tts, clock
-        self._event_sink = event_sink
+        self._event_sink, self._calls_db = event_sink, call_store
         self._calls: dict[str, _Call] = {}
 
     # ---- info ---------------------------------------------------------------
@@ -72,6 +72,8 @@ class CallService:
         audio, tts_error = self._speak(call, reply)
         if reply:
             call.transcript.append({"role": "agent", "text": reply})
+            if self._calls_db:
+                self._calls_db.add_turn(call.session.call_id, "agent", reply)
         s = call.session
         return {"call_id": s.call_id, "reply": reply, "audio_b64": audio, "tts_error": tts_error,
                 "ended": ended, "language": s.language, **extra}
@@ -85,6 +87,10 @@ class CallService:
                               retailer_id, call_id, self._clock(), self._event_sink)
         call = _Call(session, Agent(session, self.llm))
         self._calls[call_id] = call
+        if self._calls_db:
+            self._calls_db.start_call(call_id, retailer_id, session.now, session.language)
+            if session.call_state is CallState.ENDED:  # blocked before it began (DNC)
+                self._calls_db.end_call(call_id, session.now, session.end_reason)
         if session.call_state is CallState.ENDED:
             return self._result(call, "", True)
         return self._result(call, call.agent.open(), False)
@@ -92,6 +98,8 @@ class CallService:
     def text_turn(self, call_id: str, text: str, confidence: float = 1.0) -> dict:
         call = self._get(call_id)
         call.transcript.append({"role": "retailer", "text": text, "confidence": confidence})
+        if self._calls_db:
+            self._calls_db.add_turn(call_id, "retailer", text, confidence)
         r = call.agent.turn(text, confidence)
         return self._result(call, r.text, r.ended, user_text=text, confidence=confidence)
 

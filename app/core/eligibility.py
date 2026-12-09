@@ -40,18 +40,26 @@ class Candidate:
 
 
 class SuppressionList:
-    def __init__(self):
+    def __init__(self, repo=None):
+        """`repo` (optional, e.g. DbSuppressionRepo) loads existing entries and persists new ones."""
+        self._repo = repo
         self._dnc: set[str] = set()
         self._until: dict[str, datetime] = {}
+        if repo is not None:
+            self._dnc, self._until = repo.load()
 
     def add_dnc(self, retailer_id: str) -> None:
         self._dnc.add(retailer_id)
+        if self._repo is not None:
+            self._repo.save_dnc(retailer_id)
 
     def is_dnc(self, retailer_id: str) -> bool:
         return retailer_id in self._dnc
 
     def suppress_until(self, retailer_id: str, until: datetime) -> None:
         self._until[retailer_id] = until
+        if self._repo is not None:
+            self._repo.save_until(retailer_id, until)
 
     def suppressed_until(self, retailer_id: str) -> datetime | None:
         return self._until.get(retailer_id)

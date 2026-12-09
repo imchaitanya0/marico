@@ -1,0 +1,19 @@
+# Optional: run PostgreSQL in Docker instead of the embedded dev server.
+#   docker compose up -d
+#   echo 'DATABASE_URL=postgresql://marico:marico@localhost:5432/marico' >> .env
+#   .venv/bin/python scripts/init_db.py
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: marico
+      POSTGRES_PASSWORD: marico
+      POSTGRES_DB: marico
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marico"]
+      interval: 5s
+      retries: 10
+volumes:
+  pgdata:

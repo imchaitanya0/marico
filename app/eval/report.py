@@ -6,17 +6,34 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
+from app.config import Settings
 from app.core.data import Dataset, load_dataset
 from app.eval.drills import DrillResult, run_drills
 from app.eval.events import JsonlSink, read_events, render_metrics, summarize
-from app.eval.runner import Result, run_scenario
+from app.eval.runner import Result, TempDatabases, run_scenario, use_db_backend
 from app.eval.scenarios import SCENARIOS
 
 GROUPS = {"CS": "Challenge scenarios CS01-CS19", "SURPRISE": "Surprise scenarios", "ADVERSARIAL": "Adversarial model / retailer behaviour",
           "NOISY": "Noisy speech"}
 
 
-def run_all(ds: Dataset, out_dir: str | Path) -> dict:
+def run_all(ds: Dataset, out_dir: str | Path, backend: str = "db", database_url: str | None = None) -> dict:
+    """backend "db": every scenario/drill gets a fresh PostgreSQL schema (the production storage path), dropped afterwards.
+    backend "memory": in-memory objects, no database needed."""
+    temps = None
+    if backend == "db":
+        from app.db.devserver import resolve_url
+        temps = TempDatabases(resolve_url(database_url, Path(__file__).resolve().parent.parent.parent / ".pgdata"))
+        use_db_backend(temps)
+    try:
+        return _run_all(ds, out_dir, backend)
+    finally:
+        use_db_backend(None)
+        if temps:
+            temps.cleanup()
+
+
+def _run_all(ds: Dataset, out_dir: str | Path, backend: str) -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     sink = JsonlSink(out / "events.jsonl", truncate=True)
@@ -24,11 +41,11 @@ def run_all(ds: Dataset, out_dir: str | Path) -> dict:
     drills = run_drills(ds, sink)
     events = read_events(out / "events.jsonl")
     metrics = summarize(events, [o for r in results for o in r.order_objs])
-    (out / "scenario_results.md").write_text(render_report(results, drills, metrics), encoding="utf-8")
+    (out / "scenario_results.md").write_text(render_report(results, drills, metrics, backend), encoding="utf-8")
     (out / "scenario_results.json").write_text(json.dumps({
         "scenarios": [{"id": r.id, "name": r.name, "group": r.group, "passed": r.passed, "failures": r.failures} for r in results],
         "drills": [{"id": d.id, "name": d.name, "passed": d.passed, "observed": d.observed, "failures": d.failures} for d in drills],
-        "metrics": metrics}, indent=2, ensure_ascii=False), encoding="utf-8")
+        "backend": backend, "metrics": metrics}, indent=2, ensure_ascii=False), encoding="utf-8")
     return {"results": results, "drills": drills, "metrics": metrics,
             "ok": all(r.passed for r in results) and all(d.passed for d in drills)}
 
@@ -37,11 +54,12 @@ def _mark(ok: bool) -> str:
     return "PASS" if ok else "**FAIL**"
 
 
-def render_report(results: list[Result], drills: list[DrillResult], metrics: dict) -> str:
+def render_report(results: list[Result], drills: list[DrillResult], metrics: dict, backend: str = "db") -> str:
     n_ok, n_drill_ok = sum(r.passed for r in results), sum(d.passed for d in drills)
     by = Counter(r.group for r in results)
     lines = [f"# Scenario evidence (D8)", "",
-             f"Generated {date.today().isoformat()} by `scripts/run_scenarios.py`. Synthetic data only.", "",
+             f"Generated {date.today().isoformat()} by `scripts/run_scenarios.py`. Synthetic data only. "
+             f"Storage backend: **{'PostgreSQL (a fresh schema per scenario, same tables as production)' if backend == 'db' else 'in-memory objects'}**.", "",
              f"**Scenarios: {n_ok}/{len(results)} pass. Drills: {n_drill_ok}/{len(drills)} pass.**", "",
              "How to read this: each scenario drives the real agent engine, tool layer, guards, order state machine, OMS outbox and "
              "task store with a **scripted** model. It proves the deterministic safety net (stock caps, identity gate, read-back plus "
@@ -72,9 +90,12 @@ def render_report(results: list[Result], drills: list[DrillResult], metrics: dic
 
 def main(argv: list[str] | None = None) -> int:
     root = Path(__file__).resolve().parent.parent.parent
-    out_dir = Path(argv[0]) if argv else root / "reports"
+    argv = argv or []
+    backend = "memory" if "--memory" in argv else "db"
+    args = [a for a in argv if not a.startswith("--")]
+    out_dir = Path(args[0]) if args else root / "reports"
     ds = load_dataset(root / "Marico_Synthetic_Data.xlsx")
-    res = run_all(ds, out_dir)
+    res = run_all(ds, out_dir, backend, Settings.from_env_file(root / ".env").database_url)
     for r in res["results"]:
         print(f"{r.id:7} {'PASS' if r.passed else 'FAIL'}  {r.name}" + ("" if r.passed else f"  {r.failures}"))
     for d in res["drills"]:

@@ -367,34 +367,35 @@
       "failures": []
     }
   ],
+  "backend": "db",
   "metrics": {
     "calls": 53,
     "turns": 152,
     "latency": {
       "turn": {
         "n": 152,
-        "p50_ms": 0.23,
-        "p95_ms": 0.66
+        "p50_ms": 1.26,
+        "p95_ms": 3.61
       },
       "llm_call": {
         "n": 389,
         "p50_ms": 0.0,
-        "p95_ms": 0.0
+        "p95_ms": 0.01
       },
       "tool_call": {
         "n": 246,
-        "p50_ms": 0.03,
-        "p95_ms": 0.09
+        "p50_ms": 0.15,
+        "p95_ms": 1.72
       },
       "stt_call": {
         "n": 1,
-        "p50_ms": 0.0,
-        "p95_ms": 0.0
+        "p50_ms": 0.01,
+        "p95_ms": 0.01
       },
       "tts_call": {
         "n": 6,
         "p50_ms": 0.0,
-        "p95_ms": 0.0
+        "p95_ms": 0.01
       }
     },
     "tool_errors": {

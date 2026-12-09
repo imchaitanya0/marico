@@ -19,6 +19,26 @@ def test_scenario_passes(ds, sc):
     assert r.passed, r.failures
 
 
+@pytest.mark.parametrize("sc", SCENARIOS, ids=[s.id for s in SCENARIOS])
+def test_scenario_passes_on_postgres(ds, pg_backend, sc):
+    r = run_scenario(ds, sc)
+    assert r.passed, r.failures
+
+
+@pytest.mark.parametrize("fn", DRILLS, ids=[f.__name__ for f in DRILLS])
+def test_drill_passes_on_postgres(ds, pg_backend, fn):
+    d = fn(ds)
+    assert d.passed, d.failures
+
+
+def test_postgres_world_detects_a_database_that_diverges(ds, pg_backend):
+    sc = Scenario("X7", "diverge", "CS", "R003", [VERIFY], lambda o: [])
+    out = play(ds, sc)
+    out.world.db.execute("INSERT INTO tasks(task_id, type, retailer_id, call_id, priority, reason, details, owner_queue, created_at, status, history) "
+                         "VALUES ('T-99999','CALLBACK','R003','x','NORMAL','r','d','q', now(), 'OPEN', '[]')")
+    assert out.world.db_mismatches()
+
+
 @pytest.mark.parametrize("fn", DRILLS, ids=[f.__name__ for f in DRILLS])
 def test_drill_passes(ds, fn):
     d = fn(ds)
@@ -107,14 +127,19 @@ def test_read_events_missing_file(tmp_path):
     assert read_events(tmp_path / "nope.jsonl") == []
 
 
-def test_run_all_writes_evidence_and_all_green(ds, tmp_path):
-    res = run_all(ds, tmp_path)
+def test_run_all_writes_evidence_and_all_green(ds, tmp_path, pg_url):
+    res = run_all(ds, tmp_path, "db", pg_url)
     assert res["ok"]
     md = (tmp_path / "scenario_results.md").read_text(encoding="utf-8")
-    assert "CS19" in md and "DR09" in md and "Metrics from the event log" in md
+    assert "PostgreSQL" in md and "CS19" in md and "DR09" in md and "Metrics from the event log" in md
     data = json.loads((tmp_path / "scenario_results.json").read_text(encoding="utf-8"))
     assert all(s["passed"] for s in data["scenarios"]) and len(data["drills"]) == len(DRILLS)
     assert (tmp_path / "events.jsonl").stat().st_size > 0
+
+
+def test_run_all_in_memory_backend(ds, tmp_path):
+    assert run_all(ds, tmp_path, "memory")["ok"]
+    assert "in-memory objects" in (tmp_path / "scenario_results.md").read_text(encoding="utf-8")
 
 
 def test_report_shows_failures(ds):

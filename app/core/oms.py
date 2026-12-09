@@ -67,16 +67,25 @@ class Outbox:
         max_attempts: int = 3,
         path: str | Path | None = None,
         sleep: Callable[[float], None] = lambda s: None,
+        store=None,
     ):
+        """`store` (optional, e.g. DbOrderStore) persists every order change; `path` is the older JSON-file option."""
         self._oms, self._max, self._sleep = oms, max_attempts, sleep
         self._path = Path(path) if path else None
+        self._store = store
         self._orders: dict[str, Order] = {}
+        if store is not None:
+            for o in store.load_all():
+                self._orders[o.order_id] = o
         if self._path and self._path.is_file():
             for d in json.loads(self._path.read_text()).values():
                 o = Order.from_dict(d)
                 self._orders[o.order_id] = o
 
-    def _save(self) -> None:
+    def _save(self, order: Order | None = None) -> None:
+        if self._store is not None:
+            for o in ([order] if order else self._orders.values()):
+                self._store.upsert(o)
         if self._path:
             self._path.write_text(json.dumps({k: o.to_dict() for k, o in self._orders.items()}))
 
@@ -93,7 +102,7 @@ class Outbox:
             raise OutboxError(f"cannot submit order in status {order.status.value}")
         order.status = OrderStatus.PENDING_SYNC
         self._orders[order.order_id] = order
-        self._save()
+        self._save(order)
         return self._attempt(order)
 
     def _attempt(self, order: Order) -> Order:
@@ -108,7 +117,7 @@ class Outbox:
             else:
                 order.status, order.oms_reason = OrderStatus.REJECTED_BY_OMS, ack.reason or "rejected"
             break
-        self._save()
+        self._save(order)
         return order
 
     def retry_pending(self) -> list[Order]:
