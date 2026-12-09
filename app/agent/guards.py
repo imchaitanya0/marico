@@ -19,7 +19,9 @@ _BLOCKERS = {
 
 _DISCOUNT_RE = re.compile(r"discount|cashback|extra off|% off|\bscheme\b|\bfree\b|chhoot|chhut|छूट", re.I)
 _NEGATION_RE = re.compile(r"\bnahi\b|\bnahin\b|\bno\b|\bnot\b|\bcannot\b|can't|cant|unable|नहीं|नही", re.I)
-_PROMISE_RE = re.compile(r"\breserv|guarantee|will be delivered|deliver(?:y|ed)?\s+(?:by|tomorrow|kal|today|aaj)", re.I)
+_PROMISE_RE = re.compile(
+    r"\breserv|guarantee|will be delivered|deliver(?:y|ed)?\s+(?:by|tomorrow|kal|today|aaj)"
+    r"|deliver\s+ho|\b(?:kal|aaj)\s+tak\b|pahunch|pohoch|पहुँच|पहुंच|डिलीवर|गारंटी", re.I)
 
 
 def numbers_in(text: str) -> set[float]:

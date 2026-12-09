@@ -6,3 +6,4 @@ __pycache__/
 *.md
 .coverage
 orders_outbox.json
+reports/events.jsonl

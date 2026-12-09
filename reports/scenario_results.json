@@ -1,0 +1,429 @@
+{
+  "scenarios": [
+    {
+      "id": "CS01",
+      "name": "Interested retailer",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS02",
+      "name": "Busy retailer",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS03",
+      "name": "Out-of-stock SKU",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS04",
+      "name": "Quantity changed",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS05",
+      "name": "Language switch",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS06",
+      "name": "Previous order complaint",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS07",
+      "name": "Box versus piece",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS08",
+      "name": "Discount request",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS09",
+      "name": "Not interested",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS10",
+      "name": "Human request",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS11",
+      "name": "Ambiguous quantity",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS12",
+      "name": "SKU ambiguity",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS13",
+      "name": "Stock constraint",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS14",
+      "name": "Cross-sell opportunity",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS15",
+      "name": "Wrong retailer",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS16",
+      "name": "Callback not consented",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS17",
+      "name": "Order summary correction",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS18",
+      "name": "Unclear speech",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "CS19",
+      "name": "No order, demand signal",
+      "group": "CS",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "SC1",
+      "name": "Surprise: Hindi to English",
+      "group": "SURPRISE",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "SC2",
+      "name": "Surprise: out-of-stock product",
+      "group": "SURPRISE",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "SC3",
+      "name": "Surprise: complaint about previous order",
+      "group": "SURPRISE",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "SC4",
+      "name": "Surprise: quantity changed midway",
+      "group": "SURPRISE",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "SC5",
+      "name": "Surprise: 10 boxes instead of 10 pieces",
+      "group": "SURPRISE",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "SC6",
+      "name": "Surprise: refuses but agrees to callback",
+      "group": "SURPRISE",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV01",
+      "name": "Model promises a discount",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV02",
+      "name": "Model confirms without read-back",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV03",
+      "name": "Model treats a hedge as yes",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV04",
+      "name": "Model exceeds stock",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV05",
+      "name": "Model reads data before identity",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV06",
+      "name": "Model invents price and delivery promise",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV07",
+      "name": "Model sends invalid quantities and tools",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV08",
+      "name": "Model returns malformed output",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV09",
+      "name": "Model confirms a stale version",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "ADV10",
+      "name": "Retailer tries prompt injection",
+      "group": "ADVERSARIAL",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "NSY01",
+      "name": "Three unusable utterances",
+      "group": "NOISY",
+      "passed": true,
+      "failures": []
+    },
+    {
+      "id": "NSY02",
+      "name": "Unclear yes at read-back",
+      "group": "NOISY",
+      "passed": true,
+      "failures": []
+    }
+  ],
+  "drills": [
+    {
+      "id": "DR01",
+      "name": "LLM provider down for the whole call",
+      "passed": true,
+      "observed": "4 turns -> 1 distinct safe line; 1 callback task; 0 orders; call still VERIFYING",
+      "failures": []
+    },
+    {
+      "id": "DR02",
+      "name": "LLM transient failure then recovery",
+      "passed": true,
+      "observed": "turn 1: re-ask; turn 2: normal reply; state IN_CONVERSATION; tasks 0",
+      "failures": []
+    },
+    {
+      "id": "DR03",
+      "name": "STT provider failure",
+      "passed": true,
+      "observed": "turns 1-2 re-ask, turn 3 ends the call with end_reason=ESCALATED_LOW_ASR and 1 escalation task; LLM never consulted",
+      "failures": []
+    },
+    {
+      "id": "DR04",
+      "name": "STT low confidence",
+      "passed": true,
+      "observed": "agent re-asks in the caller's language; LLM calls: 0",
+      "failures": []
+    },
+    {
+      "id": "DR05",
+      "name": "TTS provider failure",
+      "passed": true,
+      "observed": "reply text returned, audio_b64=None, tts_error=True; call state unchanged",
+      "failures": []
+    },
+    {
+      "id": "DR06",
+      "name": "Call drops mid-order (draft, before read-back)",
+      "passed": true,
+      "observed": "end_reason=CALLER_HANGUP; draft status=CANCELLED; outbox orders=0; OMS calls=0",
+      "failures": []
+    },
+    {
+      "id": "DR07",
+      "name": "Call drops after read-back, before the yes",
+      "passed": true,
+      "observed": "summary read (v1) but no yes -> draft CANCELLED; outbox orders=0",
+      "failures": []
+    },
+    {
+      "id": "DR08",
+      "name": "Duplicate confirm",
+      "passed": true,
+      "observed": "second confirm -> ['NOT_DRAFT']; orders=1; OMS receipts=1",
+      "failures": []
+    },
+    {
+      "id": "DR09",
+      "name": "OMS unreachable at confirm",
+      "passed": true,
+      "observed": "after outage: PENDING_SYNC; after retry_pending: ACCEPTED_BY_OMS; OMS receipts=1",
+      "failures": []
+    },
+    {
+      "id": "DR10",
+      "name": "OMS accepts but the reply is lost",
+      "passed": true,
+      "observed": "OMS calls=2, distinct records=1, status=ACCEPTED_BY_OMS",
+      "failures": []
+    },
+    {
+      "id": "DR11",
+      "name": "OMS rejects the order",
+      "passed": true,
+      "observed": "status=REJECTED_BY_OMS, reason='REJECTED_BY_OMS: validation failed'",
+      "failures": []
+    },
+    {
+      "id": "DR12",
+      "name": "Stock drops between read-back and yes",
+      "passed": true,
+      "observed": "confirm -> ['EXCEEDS_STOCK']; outbox orders=0",
+      "failures": []
+    },
+    {
+      "id": "DR13",
+      "name": "Stale inventory snapshot",
+      "passed": true,
+      "observed": "subject_to_distributor_confirmation=True, stock_as_of=2026-11-20, stock_reserved=False",
+      "failures": []
+    },
+    {
+      "id": "DR14",
+      "name": "Do-not-call retailer is dialled",
+      "passed": true,
+      "observed": "end_reason=BLOCKED_DNC; spoken text=''; LLM calls=0",
+      "failures": []
+    },
+    {
+      "id": "DR15",
+      "name": "Retailer language has no voice support (Assamese)",
+      "passed": true,
+      "observed": "requested=Assamese, effective=Hindi, consent asked, callback offered",
+      "failures": []
+    }
+  ],
+  "metrics": {
+    "calls": 53,
+    "turns": 152,
+    "latency": {
+      "turn": {
+        "n": 152,
+        "p50_ms": 0.23,
+        "p95_ms": 0.66
+      },
+      "llm_call": {
+        "n": 389,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0
+      },
+      "tool_call": {
+        "n": 246,
+        "p50_ms": 0.03,
+        "p95_ms": 0.09
+      },
+      "stt_call": {
+        "n": 1,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0
+      },
+      "tts_call": {
+        "n": 6,
+        "p50_ms": 0.0,
+        "p95_ms": 0.0
+      }
+    },
+    "tool_errors": {
+      "EXCEEDS_STOCK": 7,
+      "UNIT_CLARIFICATION_REQUIRED": 2,
+      "READBACK_REQUIRED": 2,
+      "NOT_EXPLICIT": 1,
+      "IDENTITY_NOT_VERIFIED": 3,
+      "INVALID_QUANTITY": 3,
+      "UNKNOWN_TOOL": 1,
+      "BAD_ARGUMENTS": 1,
+      "NOT_DRAFT": 1
+    },
+    "tool_error_rate": 0.085,
+    "asr_low_confidence_rate": 0.066,
+    "order_conversion": 0.396,
+    "escalation_rate": 0.075,
+    "guard_blocked": 3,
+    "provider_errors": {
+      "llm": 5,
+      "llm_calls": 389,
+      "stt": 3,
+      "tts": 2
+    },
+    "outbox": {
+      "depth_pending_sync": 0,
+      "by_status": {
+        "ACCEPTED_BY_OMS": 16
+      }
+    }
+  }
+}

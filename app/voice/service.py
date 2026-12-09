@@ -3,6 +3,7 @@ Transport-agnostic: BrowserTransport and (future) TelephonyTransport both sit on
 from __future__ import annotations
 
 import base64
+import time
 import uuid
 from datetime import datetime
 from typing import Callable
@@ -30,9 +31,11 @@ class _Call:
 class CallService:
     def __init__(self, ds: Dataset, inventory: InventoryProvider, outbox: Outbox, tasks: TaskStore,
                  suppression: SuppressionList, llm: LLMClient, stt, tts,
-                 clock: Callable[[], datetime] = datetime.now):
+                 clock: Callable[[], datetime] = datetime.now,
+                 event_sink: Callable[[dict], None] | None = None):
         self.ds, self.inventory, self.outbox, self.tasks, self.suppression = ds, inventory, outbox, tasks, suppression
         self.llm, self.stt, self.tts, self._clock = llm, stt, tts, clock
+        self._event_sink = event_sink
         self._calls: dict[str, _Call] = {}
 
     # ---- info ---------------------------------------------------------------
@@ -54,11 +57,15 @@ class CallService:
         """Returns (base64 audio or None, tts_error). On failure the UI speaks the text itself."""
         if not text or self.tts is None:
             return None, bool(text) and self.tts is None
+        t0 = time.monotonic()
         try:
             audio = self.tts.speak(text, call.session.language)
         except Exception as exc:
-            call.session.emit("tts_error", error=type(exc).__name__)
+            call.session.emit("tts_error", error=type(exc).__name__, provider=type(self.tts).__name__,
+                              latency_ms=round((time.monotonic() - t0) * 1000, 2))
             return None, True
+        call.session.emit("tts_call", provider=type(self.tts).__name__, outcome="ok",
+                          latency_ms=round((time.monotonic() - t0) * 1000, 2))
         return base64.b64encode(audio).decode(), False
 
     def _result(self, call: _Call, reply: str, ended: bool, **extra) -> dict:
@@ -75,7 +82,7 @@ class CallService:
             raise UnknownCall(retailer_id)
         call_id = f"call-{uuid.uuid4().hex[:8]}"
         session = CallSession(self.ds, self.inventory, self.outbox, self.tasks, self.suppression,
-                              retailer_id, call_id, self._clock())
+                              retailer_id, call_id, self._clock(), self._event_sink)
         call = _Call(session, Agent(session, self.llm))
         self._calls[call_id] = call
         if session.call_state is CallState.ENDED:
@@ -92,10 +99,14 @@ class CallService:
         call = self._get(call_id)
         if self.stt is None:
             raise RuntimeError("STT is not configured; use the text endpoint")
+        t0 = time.monotonic()
         try:
             text, conf = self.stt.transcribe(audio, call.session.language, content_type=content_type)
+            call.session.emit("stt_call", provider=type(self.stt).__name__, outcome="ok",
+                              latency_ms=round((time.monotonic() - t0) * 1000, 2))
         except Exception as exc:
-            call.session.emit("stt_error", error=type(exc).__name__)
+            call.session.emit("stt_error", error=type(exc).__name__, provider=type(self.stt).__name__,
+                              latency_ms=round((time.monotonic() - t0) * 1000, 2))
             text, conf = "", 0.0
         return self.text_turn(call_id, text, conf)
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass
 
 from app.adapters.llm import LLMClient, LLMError
@@ -99,12 +100,17 @@ class Agent:
         s = self.session
         if s.call_state is CallState.ENDED:
             return AgentReply("", True)
+        t0 = time.monotonic()
         s.last_user_text = user_text
         if asr_confidence < self.asr_threshold:
-            return self._low_confidence()
-        self._low_streak = 0
-        self.messages.append({"role": "user", "content": user_text})
-        return self._finish(self._run_llm())
+            reply = self._low_confidence()
+        else:
+            self._low_streak = 0
+            self.messages.append({"role": "user", "content": user_text})
+            reply = self._finish(self._run_llm())
+        s.emit("turn", latency_ms=round((time.monotonic() - t0) * 1000, 2), asr_confidence=asr_confidence,
+               ended=reply.ended)
+        return reply
 
     def _low_confidence(self) -> AgentReply:
         s = self.session
@@ -124,10 +130,13 @@ class Agent:
         s = self.session
         repaired, retries = False, 0
         for _ in range(self.max_steps):
+            t0, provider = time.monotonic(), type(self.llm).__name__
             try:
                 raw = self.llm.complete([{"role": "system", "content": system_prompt(s)}, *self.messages])
             except LLMError:
+                s.emit("llm_call", provider=provider, outcome="error", latency_ms=round((time.monotonic() - t0) * 1000, 2))
                 return self._llm_failed()
+            s.emit("llm_call", provider=provider, outcome="ok", latency_ms=round((time.monotonic() - t0) * 1000, 2))
             self._llm_failures = 0
             action = parse_action(raw)
             if action is None:
