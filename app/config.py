@@ -9,6 +9,7 @@ from pathlib import Path
 class Settings:
     sarvam_api_key: str | None = field(default=None, repr=False)
     anthropic_api_key: str | None = field(default=None, repr=False)
+    gemini_api_key: str | None = field(default=None, repr=False)
     inventory_max_age_days: int = 2
 
     @classmethod
@@ -26,4 +27,5 @@ class Settings:
         return cls(
             sarvam_api_key=values.get("SARVAM_API_KEY") or None,
             anthropic_api_key=values.get("ANTHROPIC_API_KEY") or None,
+            gemini_api_key=values.get("GEMINI_API_KEY") or None,
         )
