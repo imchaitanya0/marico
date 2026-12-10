@@ -158,7 +158,11 @@ class Agent:
                                   {"role": "user", "content": 'Your reply was not valid. Reply with exactly one JSON object: {"say": "..."} or {"tool": "...", "args": {...}}.'}]
                 continue
             if "tool" in action:
-                result = self.tools.execute(action["tool"], action.get("args"))
+                args = action.get("args")
+                if not isinstance(args, dict) or not args:
+                    # live models often put the arguments beside "tool" instead of inside "args": accept that shape
+                    args = {k: v for k, v in action.items() if k not in ("tool", "args", "say")} or args
+                result = self.tools.execute(action["tool"], args)
                 self.messages += [{"role": "assistant", "content": raw},
                                   {"role": "user", "content": "TOOL_RESULT: " + json.dumps(result, ensure_ascii=False)}]
                 continue

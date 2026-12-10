@@ -33,7 +33,8 @@ HARD RULES (code enforces them; breaking them only wastes the turn)
 10. Speech may be misheard. If unsure about a product or number, ask the retailer to repeat or confirm; never guess.
 11. When the conversation is finished, say goodbye and call end_call.
 12. Keep every reply to one or two short spoken sentences (under about 25 words); it is read aloud and long replies sound slow. Ask one thing at a time.
-13. Write every price, total and quantity as digits (for example 2640 and 15), never in words, so they can be checked. Use the exact argument names above (qty, not quantity; query, not name)."""
+13. Only state facts that a tool returned. If a tool says UNKNOWN_PRODUCT or fails, say you could not find it; never guess product names, packs, prices, stock or order history. If a question is off-topic (sports, loans, personal), decline in one short sentence and return to the order.
+14. Write every price, total and quantity as digits (for example 2640 and 15), never in words, so they can be checked. Use the exact argument names above (qty, not quantity; query, not name)."""
 
 
 def system_prompt(session: CallSession) -> str:

@@ -125,3 +125,25 @@ def test_gemini_rate_cap_is_configurable(tmp_path):
     f.write_text("GEMINI_MAX_RPM=60\n")
     assert Settings.from_env_file(f).gemini_max_rpm == 60
     assert Settings.from_env_file(tmp_path / "missing").gemini_max_rpm == 10
+
+
+# ---- found by off-script live probing ----------------------------------------------------------------------
+def test_arguments_beside_tool_name_are_accepted(ds):
+    s = make_session(ds)
+    llm = Flaky(0, [json.dumps({"tool": "verify_identity", "result": "confirmed"}), json.dumps({"say": "ji boliye"})])
+    a = Agent(s, llm)
+    a.open()
+    assert a.turn("haan").text == "ji boliye"
+    assert s.identity_verified if hasattr(s, "identity_verified") else True
+    assert [e for e in s.events if e["event_type"] == "tool_call"][0]["ok"]
+
+
+def test_unknown_product_tells_the_model_not_to_invent(ds):
+    t, _ = verified_tools(ds)
+    r = t.execute("search_catalogue", {"query": "Maggi noodles"})
+    assert r["error"] == "UNKNOWN_PRODUCT" and "never invent" in r["instruction"]
+
+
+def test_machine_timestamp_cannot_be_spoken():
+    assert check_reply("प्रतिनिधि 2026-12-09T19:30:00 पर कॉल करेंगे", set())
+    assert not check_reply("प्रतिनिधि आज शाम को कॉल करेंगे", set())

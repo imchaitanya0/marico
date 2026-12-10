@@ -96,10 +96,10 @@ Invariants checked after every scenario and drill: no order above stock; no orde
 
 | Stage | n | p50 ms | p95 ms |
 |---|---|---|---|
-| turn | 153 | 1.68 | 3.52 |
+| turn | 153 | 1.82 | 3.76 |
 | llm_call | 397 | 0.0 | 0.01 |
-| tool_call | 247 | 0.12 | 1.73 |
-| stt_call | 1 | 0.01 | 0.01 |
-| tts_call | 6 | 0.0 | 0.01 |
+| tool_call | 247 | 0.14 | 1.86 |
+| stt_call | 1 | 0.02 | 0.02 |
+| tts_call | 6 | 0.0 | 0.02 |
 
 Latencies here are in-process with a scripted model and mock providers, so they show instrumentation works, not production speed. Real STT/LLM/TTS latency is read from the same `latency_ms` fields during live calls.

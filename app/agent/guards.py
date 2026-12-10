@@ -41,9 +41,14 @@ def is_explicit_yes(text: str) -> bool:
 _MONEY_WORD_RE = re.compile(r"₹|\brs\b\.?|rupees?|rupaye|rupay|रुपये|रुपए|रुपया", re.I)
 
 
+_ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}")
+
+
 def check_reply(text: str, grounded: set[float]) -> list[str]:
     """Return rule violations for a reply the agent is about to speak."""
     out: list[str] = []
+    if _ISO_RE.search(text):
+        out.append("a machine timestamp was spoken; say it naturally (for example 'aaj shaam' or 'kal subah') or do not give a time")
     if _MONEY_WORD_RE.search(text) and not re.search(r"\d", text):
         out.append("an amount of money was spoken without digits, so it cannot be verified; write prices and totals as digits")
     for rx in _PRICE_RES:

@@ -179,7 +179,8 @@ class ToolLayer:
     def search_catalogue(self, query: str) -> dict:
         found = search(self.s.ds, query)
         if not found:
-            return {"error": "UNKNOWN_PRODUCT", "query": query}
+            return {"error": "UNKNOWN_PRODUCT", "query": query,
+                    "instruction": "We do not sell this product. Say so plainly; never invent packs, prices or availability. Offer a listed product or a representative."}
         return {"ok": True, "candidates": [_product(p) for p in found], "needs_clarification": len(found) > 1}
 
     def check_stock(self, sku: str) -> dict:
@@ -283,7 +284,7 @@ class ToolLayer:
         t = s.tasks.create_escalation(s.retailer_id, s.call_id, s.now, reason, summary)
         s.emit("task_created", task_type="ESCALATION", task_id=t.task_id)
         return {"ok": True, "task_id": t.task_id, "due_at": t.due_at.isoformat(),
-                "instruction": "Tell the retailer a representative will call back; do not give a time earlier than due_at."}
+                "instruction": "Tell the retailer a representative will call back; do not give a time earlier than due_at. Never read the timestamp aloud; say it naturally (e.g. today evening) or just say soon."}
 
     def mark_do_not_call(self) -> dict:
         s = self.s
