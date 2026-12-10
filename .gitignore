@@ -11,3 +11,4 @@ marico.db
 marico.db-wal
 marico.db-shm
 .pgdata/
+.DS_Store
