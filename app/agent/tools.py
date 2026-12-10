@@ -18,6 +18,56 @@ from app.core.recommend import cross_sell, recommend
 from app.core.tasks import TaskError
 
 
+# Live models sometimes use a near-miss argument name. Accept the obvious synonyms instead of burning the turn's step budget.
+_ALIASES = {
+    "qty": ("quantity", "quantity_units", "units", "pieces", "count", "amount", "qty_units"),
+    "sku": ("sku_id", "product_id", "id", "product_sku", "sku_code"),
+    "query": ("name", "product", "product_name", "item", "search", "q", "text", "keyword", "search_query"),
+    "details": ("description", "complaint", "insight", "note", "text", "message"),
+    "reason": ("cause", "why"),
+    "summary": ("details", "description", "notes"),
+    "note": ("notes", "reason", "details", "message"),
+    "result": ("status", "answer", "identity"),
+    "language": ("lang", "target_language", "new_language"),
+    "explicit_yes": ("confirmed", "yes", "explicit", "is_explicit_yes"),
+}
+
+
+def _normalise_args(fn, args: dict) -> dict:
+    """Map synonym argument names onto the real ones (only when the real name is missing) and tidy numeric strings."""
+    params = set(inspect.signature(fn).parameters)
+    out = dict(args)
+    for real, alts in _ALIASES.items():
+        if real in params and real not in out:
+            for alt in alts:
+                if alt in out and alt not in params:
+                    out[real] = out.pop(alt)
+                    break
+    if isinstance(out.get("qty"), str) and out["qty"].strip().isdigit():
+        out["qty"] = int(out["qty"].strip())
+    elif isinstance(out.get("qty"), float) and out["qty"].is_integer():
+        out["qty"] = int(out["qty"])
+    if isinstance(out.get("version"), str) and out["version"].strip().isdigit():
+        out["version"] = int(out["version"].strip())
+    return out
+
+
+def _tidy(obj):
+    """Whole-number floats become ints (880.0 -> 880) so the model and the text-to-speech never say "point zero"."""
+    if isinstance(obj, float) and obj.is_integer():
+        return int(obj)
+    if isinstance(obj, dict):
+        return {k: _tidy(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_tidy(v) for v in obj]
+    return obj
+
+
+def _form(name: str, fn) -> str:
+    parts = [p.name if p.default is inspect.Parameter.empty else f"{p.name}=..." for p in inspect.signature(fn).parameters.values()]
+    return f"{name}({', '.join(parts)})"
+
+
 def _product(p) -> dict:
     return {"sku": p.sku, "brand": p.brand, "name": p.name, "pack_size": p.pack_size, "billing_price": p.billing_price}
 
@@ -46,12 +96,14 @@ class ToolLayer:
             result = {"error": "UNKNOWN_TOOL", "tool": name}
         else:
             fn = self._tools[name]
+            args = _normalise_args(fn, args)
             try:
                 inspect.signature(fn).bind(**args)
             except TypeError as exc:
-                result = {"error": "BAD_ARGUMENTS", "message": str(exc)}
+                result = {"error": "BAD_ARGUMENTS", "message": f"{exc}. Correct form: {_form(name, fn)}"}
             else:
                 result = self._run(fn, args)
+        result = _tidy(result)
         s.ground(result)
         s.emit("tool_call", tool=name, ok=bool(result.get("ok")), error=result.get("error"),
                latency_ms=round((time.monotonic() - t0) * 1000, 2))
@@ -84,7 +136,8 @@ class ToolLayer:
             if s.gate.status is IdentityStatus.VERIFIED:
                 s.call_state, s.conv_state = CallState.IN_CONVERSATION, ConvState.DISCOVERY
                 s.emit("identity_verified")
-                return {"ok": True, "status": "VERIFIED"}
+                # return the personalisation context in the same step: saves one model round trip (about 2-8 s on a live call)
+                return {"ok": True, "status": "VERIFIED", **self.get_retailer_context()}
         elif result == "denied":
             s.gate.record_denied()
         elif result == "unclear":

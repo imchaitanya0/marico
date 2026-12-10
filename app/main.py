@@ -33,6 +33,7 @@ class Stack:
     orders: DbOrderStore
     tasks: DbTaskRepo
     calls: CallStore
+    admin_api_key: str | None = None
 
 
 def open_database(url: str | None = None, workbook: Path = WORKBOOK, schema: str | None = None) -> Database:
@@ -51,7 +52,7 @@ def build_stack(settings: Settings | None = None, db: Database | None = None, ll
     inventory = DbInventory(db, date.today(), st.inventory_max_age_days)
     if llm is None:
         try:
-            llm = GeminiLLM(st.gemini_api_key)
+            llm = GeminiLLM(st.gemini_api_key, max_rpm=st.gemini_max_rpm)
         except LLMError:  # no key: the app still boots, every turn degrades to the safe re-ask line
             llm = ScriptedLLM([])
     if stt is None and st.sarvam_api_key:
@@ -60,7 +61,7 @@ def build_stack(settings: Settings | None = None, db: Database | None = None, ll
         tts = SarvamTTS(st.sarvam_api_key)
     service = CallService(ds, inventory, Outbox(oms or MockOMS(), store=order_store), TaskStore(ds, sup, task_repo), sup, llm, stt, tts,
                           event_sink=calls, call_store=calls)
-    return Stack(service, db, inventory, order_store, task_repo, calls)
+    return Stack(service, db, inventory, order_store, task_repo, calls, st.admin_api_key)
 
 
 def build_service(settings: Settings | None = None) -> CallService:
@@ -69,7 +70,7 @@ def build_service(settings: Settings | None = None) -> CallService:
 
 def app_factory():
     stack = build_stack()
-    return create_app(stack.service, stack)
+    return create_app(stack.service, stack, stack.admin_api_key)
 
 
 app = app_factory()

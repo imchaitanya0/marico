@@ -11,6 +11,8 @@ class Settings:
     anthropic_api_key: str | None = field(default=None, repr=False)
     gemini_api_key: str | None = field(default=None, repr=False)
     inventory_max_age_days: int = 2
+    gemini_max_rpm: int = 10  # client-side request cap; 10 suits the free tier, raise it for a paid key (GEMINI_MAX_RPM)
+    admin_api_key: str | None = field(default=None, repr=False)  # protects stock/task write endpoints when set
     database_url: str | None = field(default=None, repr=False)  # postgresql://user:pass@host:5432/db (holds a password)
 
     @classmethod
@@ -30,4 +32,6 @@ class Settings:
             anthropic_api_key=values.get("ANTHROPIC_API_KEY") or None,
             gemini_api_key=values.get("GEMINI_API_KEY") or None,
             database_url=values.get("DATABASE_URL") or None,
+            admin_api_key=values.get("ADMIN_API_KEY") or None,
+            gemini_max_rpm=int(values.get("GEMINI_MAX_RPM") or 10),
         )

@@ -270,9 +270,9 @@
     },
     {
       "id": "DR02",
-      "name": "LLM transient failure then recovery",
+      "name": "LLM transient failure",
       "passed": true,
-      "observed": "turn 1: re-ask; turn 2: normal reply; state IN_CONVERSATION; tasks 0",
+      "observed": "(a) normal reply, 0 llm_error; (b) turn 1 re-ask, turn 2 normal; state IN_CONVERSATION; tasks 0",
       "failures": []
     },
     {
@@ -300,14 +300,14 @@
       "id": "DR06",
       "name": "Call drops mid-order (draft, before read-back)",
       "passed": true,
-      "observed": "end_reason=CALLER_HANGUP; draft status=CANCELLED; outbox orders=0; OMS calls=0",
+      "observed": "end_reason=CALLER_HANGUP; draft status=CANCELLED; outbox orders=0; OMS calls=0; callback tasks=1",
       "failures": []
     },
     {
       "id": "DR07",
       "name": "Call drops after read-back, before the yes",
       "passed": true,
-      "observed": "summary read (v1) but no yes -> draft CANCELLED; outbox orders=0",
+      "observed": "summary read (v1) but no yes -> draft CANCELLED; outbox orders=0; callback tasks=1",
       "failures": []
     },
     {
@@ -369,23 +369,23 @@
   ],
   "backend": "db",
   "metrics": {
-    "calls": 53,
-    "turns": 152,
+    "calls": 54,
+    "turns": 153,
     "latency": {
       "turn": {
-        "n": 152,
-        "p50_ms": 1.26,
-        "p95_ms": 3.61
+        "n": 153,
+        "p50_ms": 1.68,
+        "p95_ms": 3.52
       },
       "llm_call": {
-        "n": 389,
+        "n": 397,
         "p50_ms": 0.0,
         "p95_ms": 0.01
       },
       "tool_call": {
-        "n": 246,
-        "p50_ms": 0.15,
-        "p95_ms": 1.72
+        "n": 247,
+        "p50_ms": 0.12,
+        "p95_ms": 1.73
       },
       "stt_call": {
         "n": 1,
@@ -410,13 +410,13 @@
       "NOT_DRAFT": 1
     },
     "tool_error_rate": 0.085,
-    "asr_low_confidence_rate": 0.066,
-    "order_conversion": 0.396,
-    "escalation_rate": 0.075,
+    "asr_low_confidence_rate": 0.065,
+    "order_conversion": 0.389,
+    "escalation_rate": 0.074,
     "guard_blocked": 3,
     "provider_errors": {
-      "llm": 5,
-      "llm_calls": 389,
+      "llm": 11,
+      "llm_calls": 397,
       "stt": 3,
       "tts": 2
     },

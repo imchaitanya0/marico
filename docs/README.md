@@ -12,4 +12,7 @@
 | D8 | Scenario test evidence | `../reports/scenario_results.md` (regenerate: `scripts/run_scenarios.py`) |
 | D9 | Demo script and fallback plan | `D9_demo_script.md` |
 
+| - | How to test everything yourself | `TESTING_GUIDE.md` |
+| - | Database explained from zero | `../DATABASE_GUIDE.md` |
+
 All data is synthetic. Figures that depend on vendor prices or Marico actuals are marked as assumptions.

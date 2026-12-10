@@ -77,3 +77,16 @@ def load_dataset_from_db(db: Database) -> Dataset:
     if not stock:
         raise DataError("inventory table has no rows")
     return Dataset(retailers, products, preferences, history, stock, scenarios)
+
+
+OPERATIONAL_TABLES = ("order_lines", "orders", "tasks", "call_turns", "events", "calls", "suppression")
+
+
+def reset_operational(db: Database) -> dict[str, int]:
+    """Delete everything the running system wrote (orders, tasks, calls, transcripts, events, DNC/suppression additions).
+    Reference data (retailers, products, stock, history, preferences) is left alone. Returns rows deleted per table."""
+    deleted = {}
+    with db.transaction():
+        for t in OPERATIONAL_TABLES:  # children before parents
+            deleted[t] = db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
+    return deleted

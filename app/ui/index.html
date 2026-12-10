@@ -24,7 +24,7 @@ pre{margin:0;max-height:220px;overflow:auto;font-size:12px;background:#0f172a;co
 <span id="status" class="pill">idle</span><span id="health" class="pill"></span></header>
 <main>
 <section class="card"><h2>Conversation</h2><div id="chat"></div>
-<div class="row"><button id="mic" disabled>Hold to talk</button><input id="txt" placeholder="or type what the retailer says" disabled><button id="send" disabled>Send</button></div>
+<div class="row"><button id="mic" disabled title="Hold the mouse button, or hold the Space bar, while you speak">Hold to talk</button><input id="txt" placeholder="or type what the retailer says" disabled><button id="send" disabled>Send</button></div>
 <div id="note" class="warn" style="margin-top:6px;font-size:12px"></div></section>
 <section style="display:grid;gap:14px;align-content:start">
 <div class="card"><h2>Call</h2><div id="callinfo">No active call</div></div>
@@ -53,20 +53,24 @@ async function refresh(){if(!callId)return;const s=await api('/calls/'+callId);
  $('json').textContent=JSON.stringify({submitted_orders:s.submitted_orders,order:s.order,events:s.events.slice(-12)},null,1);
  const live=s.call_state!=='ENDED';['mic','txt','send','end'].forEach(i=>$(i).disabled=!live||(i==='mic'&&!$('mic').dataset.ok));
  if(!live){$('start').disabled=false}}
+const thinking=on=>{$('note').textContent=on?'Agent is thinking...':'';$('note').style.color=on?'#667085':''};
 async function turn(r){if(r.user_text!==undefined)bubble('retailer',r.user_text||'(unintelligible)','confidence '+r.confidence);
  if(r.reply){bubble('agent',r.reply);speak(r)}await refresh()}
 $('start').onclick=async()=>{$('chat').textContent='';$('start').disabled=true;try{const r=await post('/calls',{retailer_id:$('ret').value});callId=r.call_id;
  if(r.reply){bubble('agent',r.reply);speak(r)}else bubble('agent','(call blocked: retailer is on Do-Not-Call)');await refresh()}catch(e){$('note').textContent=e.message;$('start').disabled=false}};
 $('end').onclick=async()=>{await post('/calls/'+callId+'/end');await refresh()};
-async function sendText(){const t=$('txt').value.trim();if(!t)return;$('txt').value='';try{await turn(await post('/calls/'+callId+'/text',{text:t}))}catch(e){$('note').textContent=e.message}}
+async function sendText(){const t=$('txt').value.trim();if(!t)return;$('txt').value='';bubble('retailer',t,'typed');thinking(true);try{const r=await post('/calls/'+callId+'/text',{text:t});thinking(false);r.user_text=undefined;await turn(r)}catch(e){$('note').textContent=e.message}}
 $('send').onclick=sendText;$('txt').onkeydown=e=>{if(e.key==='Enter')sendText()};
 async function initMic(){try{const st=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(st);$('mic').dataset.ok='1';
  rec.ondataavailable=e=>chunks.push(e.data);
- rec.onstop=async()=>{const b=new Blob(chunks,{type:rec.mimeType});chunks=[];$('mic').classList.remove('rec');
-  try{await turn(await(await fetch('/api/calls/'+callId+'/audio',{method:'POST',headers:{'content-type':rec.mimeType},body:b})).json())}catch(e){$('note').textContent=e.message}};
+ rec.onstop=async()=>{const b=new Blob(chunks,{type:rec.mimeType});chunks=[];$('mic').classList.remove('rec');thinking(true);
+  try{const rr=await(await fetch('/api/calls/'+callId+'/audio',{method:'POST',headers:{'content-type':rec.mimeType},body:b})).json();thinking(false);await turn(rr)}catch(e){$('note').textContent=e.message}}; 
  }catch(e){$('note').textContent='Microphone unavailable: type instead.'}}
 const down=()=>{if(rec&&rec.state==='inactive'){if(audioEl)audioEl.pause();speechSynthesis&&speechSynthesis.cancel();rec.start();$('mic').classList.add('rec');$('mic').textContent='Listening...'}};
 const up=()=>{if(rec&&rec.state==='recording'){rec.stop();$('mic').textContent='Hold to talk'}};
+let spaceDown=false;
+addEventListener('keydown',e=>{if(e.code==='Space'&&!spaceDown&&document.activeElement!==$('txt')&&!$('mic').disabled){e.preventDefault();spaceDown=true;down()}});
+addEventListener('keyup',e=>{if(e.code==='Space'&&spaceDown){e.preventDefault();spaceDown=false;up()}});
 $('mic').onmousedown=down;$('mic').onmouseup=up;$('mic').onmouseleave=up;$('mic').ontouchstart=e=>{e.preventDefault();down()};$('mic').ontouchend=up;
 (async()=>{const h=await api('/health');$('health').textContent='LLM '+h.llm+' | STT '+(h.stt?'on':'off')+' | TTS '+(h.tts?'on':'off');
  (await api('/retailers')).forEach(r=>{const o=document.createElement('option');o.value=r.id;o.textContent=r.id+' '+r.name+' ('+r.language+')'+(r.dnc?' [DNC]':'');$('ret').appendChild(o)});

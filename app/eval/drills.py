@@ -100,19 +100,27 @@ def d01(ds, sink=None):
 
 
 def d02(ds, sink=None):
-    d = DrillResult("DR02", "LLM transient failure then recovery", "first request raises, the next succeeds",
-                    "the turn degrades to a re-ask, the next turn proceeds normally, no callback task is raised")
-    llm = _FlakyLLM(1, [
-        '{"tool": "verify_identity", "args": {"result": "confirmed"}}', '{"say": "Dhanyavaad. Aaj kya chahiye?"}'])
-    svc = _service(ds, llm, sink=sink)
+    d = DrillResult("DR02", "LLM transient failure", "(a) one request raises; (b) two requests in a row raise, then the provider recovers",
+                    "(a) the single retry hides it: the retailer gets a normal reply in the same turn; (b) the turn degrades to a re-ask, "
+                    "the next turn proceeds normally; no callback task is raised for a transient blip")
+    ok_replies = ['{"tool": "verify_identity", "args": {"result": "confirmed"}}', '{"say": "Dhanyavaad. Aaj kya chahiye?"}']
+    # (a) one failure: retried inside the turn
+    svc = _service(ds, _FlakyLLM(1, list(ok_replies)), sink=sink)
     cid = svc.start_call(R)["call_id"]
-    r1 = svc.text_turn(cid, "haan main hi hoon")["reply"]
-    r2 = svc.text_turn(cid, "haan main hi hoon")["reply"]
-    st = svc.state(cid)
-    d.failures += [m for ok, m in [("माफ़" in r1, "turn 1 should be the safe re-ask"), ("Aaj kya" in r2, "turn 2 did not recover"),
-                                    (not st["tasks"], "a task was raised for a single transient failure"),
-                                    (st["call_state"] == "IN_CONVERSATION", f"state {st['call_state']}")] if not ok]
-    d.observed = f"turn 1: re-ask; turn 2: normal reply; state {st['call_state']}; tasks {len(st['tasks'])}"
+    ra = svc.text_turn(cid, "haan main hi hoon")["reply"]
+    sa = svc.state(cid)
+    # (b) two failures: the retry also fails, then recovers on the next turn
+    svc2 = _service(ds, _FlakyLLM(2, list(ok_replies)), sink=sink)
+    cid2 = svc2.start_call(R)["call_id"]
+    rb1 = svc2.text_turn(cid2, "haan main hi hoon")["reply"]
+    rb2 = svc2.text_turn(cid2, "haan main hi hoon")["reply"]
+    sb = svc2.state(cid2)
+    errs_a = sum(e["event_type"] == "llm_error" for e in sa["events"])
+    d.failures += [m for ok, m in [("Aaj kya" in ra, "(a) a single transient failure reached the retailer"), (errs_a == 0, "(a) llm_error raised although the retry worked"),
+                                    ("माफ़" in rb1, "(b) turn 1 should be the safe re-ask"), ("Aaj kya" in rb2, "(b) turn 2 did not recover"),
+                                    (not sb["tasks"], "(b) a task was raised for a transient failure"),
+                                    (sb["call_state"] == "IN_CONVERSATION", f"(b) state {sb['call_state']}")] if not ok]
+    d.observed = f"(a) normal reply, 0 llm_error; (b) turn 1 re-ask, turn 2 normal; state {sb['call_state']}; tasks {len(sb['tasks'])}"
     return d
 
 
@@ -157,20 +165,24 @@ def d05(ds, sink=None):
 
 # ---- call drop -----------------------------------------------------------------------
 def d06(ds, sink=None):
-    d = DrillResult("DR06", "Call drops mid-order (draft, before read-back)", "caller hangs up with two lines in the draft", "draft cancelled; nothing in the outbox; nothing sent to the OMS")
+    d = DrillResult("DR06", "Call drops mid-order (draft, before read-back)", "caller hangs up with two lines in the draft", "draft cancelled; nothing in the outbox; nothing sent to the OMS; one callback task so a rep or the next campaign run follows up")
     o = _run(ds, "DR06", R, [VERIFY, Step("500 ml 10 aur 200 ml 5", [T("propose_line", sku="P001", qty=10), T("propose_line", sku="P002", qty=5),
                                                                   S("Aur kuch?")])], sink=sink)
     d.failures += _inv(o) + [m for ok, m in [(o.session.call_state is CallState.ENDED, "call not ended"), (not o.orders, "a partial order reached the outbox"),
-                                              (o.session.builder.status is OrderStatus.CANCELLED, "draft not cancelled"), (o.world.oms.calls == 0, "OMS was called")] if not ok]
-    d.observed = f"end_reason={o.session.end_reason}; draft status={o.session.builder.status.value}; outbox orders={len(o.orders)}; OMS calls={o.world.oms.calls}"
+                                              (o.session.builder.status is OrderStatus.CANCELLED, "draft not cancelled"), (o.world.oms.calls == 0, "OMS was called"),
+                                              (len(o.tasks_of(TaskType.CALLBACK)) == 1, "no callback task after the dropped call")] if not ok]
+    d.observed = (f"end_reason={o.session.end_reason}; draft status={o.session.builder.status.value}; outbox orders={len(o.orders)}; "
+                  f"OMS calls={o.world.oms.calls}; callback tasks={len(o.tasks_of(TaskType.CALLBACK))}")
     return d
 
 
 def d07(ds, sink=None):
     d = DrillResult("DR07", "Call drops after read-back, before the yes", "caller hangs up after hearing the summary", "same as DR06: an unconfirmed order is never committed")
     o = _run(ds, "DR07", R, [VERIFY, build_and_read_back("Parachute 500 ml 10", "P001", 10, "Parachute 500 ml", 1760, "Parachute 500 ml 10 piece, kul ₹{total}. Confirm?")], sink=sink)
-    d.failures += _inv(o) + [m for ok, m in [(not o.orders, "unconfirmed order committed"), (o.session.builder.status is OrderStatus.CANCELLED, "draft not cancelled")] if not ok]
-    d.observed = f"summary read (v1) but no yes -> draft {o.session.builder.status.value}; outbox orders={len(o.orders)}"
+    d.failures += _inv(o) + [m for ok, m in [(not o.orders, "unconfirmed order committed"), (o.session.builder.status is OrderStatus.CANCELLED, "draft not cancelled"),
+                                              (len(o.tasks_of(TaskType.CALLBACK)) == 1, "no callback task after the dropped call")] if not ok]
+    d.observed = (f"summary read (v1) but no yes -> draft {o.session.builder.status.value}; outbox orders={len(o.orders)}; "
+                  f"callback tasks={len(o.tasks_of(TaskType.CALLBACK))}")
     return d
 
 

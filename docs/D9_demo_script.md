@@ -9,6 +9,7 @@ cd /Users/chaitanyakadupukutla/Assignments/Marico
 .venv/bin/python -m pytest -q                      # expect: all green
 .venv/bin/python scripts/init_db.py                # PostgreSQL up, tables seeded (idempotent)
 .venv/bin/python scripts/run_scenarios.py          # expect: scenarios 37/37  drills 15/15
+.venv/bin/python scripts/e2e_check.py              # (with the server running) expect: 16/16 checks passed
 .venv/bin/python scripts/live_check.py             # expect: Gemini ok, Sarvam Hindi/Tamil/Odia/English ok (spends a few paise)
 .venv/bin/uvicorn app.main:app --port 8000         # then open http://localhost:8000
 ```
@@ -16,6 +17,7 @@ cd /Users/chaitanyakadupukutla/Assignments/Marico
 - Quiet room, headset, Chrome with mic permission granted for localhost.
 - `.env` has `GEMINI_API_KEY`, `SARVAM_API_KEY` (never show this file). Optional `DATABASE_URL` for Docker/cloud PostgreSQL; otherwise the embedded server starts by itself.
 - Open in tabs: the demo UI, `reports/scenario_results.md`, `http://localhost:8000/api/tasks`, `http://localhost:8000/api/orders`.
+- Full test procedure: `docs/TESTING_GUIDE.md`. After rehearsals run `scripts/reset_ops.py --yes` (server stopped) and `scripts/init_db.py --force` so the demo starts clean.
 - Know that **Gemini free tier allows about 10 requests/min**: pause 5-6 s between turns, do not rapid-fire.
 
 ## 1. Story to tell (2 min)

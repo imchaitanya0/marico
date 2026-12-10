@@ -38,9 +38,14 @@ def is_explicit_yes(text: str) -> bool:
     return any(t in _YES for t in toks)
 
 
+_MONEY_WORD_RE = re.compile(r"₹|\brs\b\.?|rupees?|rupaye|rupay|रुपये|रुपए|रुपया", re.I)
+
+
 def check_reply(text: str, grounded: set[float]) -> list[str]:
     """Return rule violations for a reply the agent is about to speak."""
     out: list[str] = []
+    if _MONEY_WORD_RE.search(text) and not re.search(r"\d", text):
+        out.append("an amount of money was spoken without digits, so it cannot be verified; write prices and totals as digits")
     for rx in _PRICE_RES:
         for m in rx.findall(text):
             if float(m.replace(",", "")) not in grounded:

@@ -7,6 +7,7 @@ from datetime import date, datetime
 
 from psycopg.types.json import Jsonb
 
+from app.core.eligibility import Attempt
 from app.core.inventory import InventoryError, StockCheck
 from app.core.order import Order, OrderLine, OrderStatus
 from app.core.tasks import Task, TaskStatus, TaskType
@@ -127,9 +128,10 @@ class DbTaskRepo:
     def load_all(self) -> list[Task]:
         return [self._build(r) for r in self._db.query("SELECT * FROM tasks ORDER BY task_id")]
 
-    def list(self, queue: str | None = None, status: str | None = None, retailer_id: str | None = None, limit: int = 100) -> list[dict]:
+    def list(self, queue: str | None = None, status: str | None = None, retailer_id: str | None = None, limit: int = 100,
+             task_id: str | None = None, owner: str | None = None) -> list[dict]:
         sql, args = "SELECT * FROM tasks WHERE 1=1", []
-        for col, val in (("owner_queue", queue), ("status", status), ("retailer_id", retailer_id)):
+        for col, val in (("owner_queue", queue), ("status", status), ("retailer_id", retailer_id), ("task_id", task_id), ("owner", owner)):
             if val:
                 sql, args = sql + f" AND {col}=?", args + [val]
         out = []
@@ -194,6 +196,19 @@ class CallStore:
         sql = "SELECT * FROM calls" + (" WHERE retailer_id=?" if retailer_id else "") + " ORDER BY seq DESC LIMIT ?"
         rows = self._db.query(sql, ([retailer_id] if retailer_id else []) + [limit])
         return [{k: v for k, v in r.items() if k != "seq"} for r in rows]
+
+    # call end reasons -> contact-policy outcomes (architecture 13.8)
+    _OUTCOME = {"CALLER_HANGUP": "DROPPED", "BLOCKED_DNC": None}
+
+    def attempts(self, since: datetime) -> list[Attempt]:
+        """Dial attempts since `since`, derived from the calls table, for the contact-frequency and retry rules."""
+        out = []
+        for r in self._db.query("SELECT retailer_id, started_at, end_reason FROM calls WHERE started_at >= ? ORDER BY started_at", (since,)):
+            reason = r["end_reason"] or "DROPPED"  # still open or never closed: treat as a dropped attempt
+            outcome = self._OUTCOME.get(reason, reason)
+            if outcome:
+                out.append(Attempt(r["retailer_id"], r["started_at"], outcome))
+        return out
 
     def transcript(self, call_id: str) -> list[dict]:
         return [dict(r) for r in self._db.query("SELECT role, text, confidence FROM call_turns WHERE call_id=? ORDER BY id", (call_id,))]

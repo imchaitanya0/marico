@@ -70,12 +70,12 @@ Invariants checked after every scenario and drill: no order above stock; no orde
 | ID | Failure injected | Intended behaviour | Observed | Result |
 |---|---|---|---|---|
 | DR01 | LLM provider down for the whole call: every LLM request raises (timeout/5xx/quota) | safe re-ask line each turn, one callback task after 3 consecutive failures, no order, no crash | 4 turns -> 1 distinct safe line; 1 callback task; 0 orders; call still VERIFYING | PASS |
-| DR02 | LLM transient failure then recovery: first request raises, the next succeeds | the turn degrades to a re-ask, the next turn proceeds normally, no callback task is raised | turn 1: re-ask; turn 2: normal reply; state IN_CONVERSATION; tasks 0 | PASS |
+| DR02 | LLM transient failure: (a) one request raises; (b) two requests in a row raise, then the provider recovers | (a) the single retry hides it: the retailer gets a normal reply in the same turn; (b) the turn degrades to a re-ask, the next turn proceeds normally; no callback task is raised for a transient blip | (a) normal reply, 0 llm_error; (b) turn 1 re-ask, turn 2 normal; state IN_CONVERSATION; tasks 0 | PASS |
 | DR03 | STT provider failure: every transcription raises | treated as unusable audio; escalation after 3 in a row; no order | turns 1-2 re-ask, turn 3 ends the call with end_reason=ESCALATED_LOW_ASR and 1 escalation task; LLM never consulted | PASS |
 | DR04 | STT low confidence: transcript confidence 0.2 (below 0.6 threshold) | re-ask without consulting the LLM; never act on the text | agent re-asks in the caller's language; LLM calls: 0 | PASS |
 | DR05 | TTS provider failure: speech synthesis raises | text reply still returned with tts_error=True so the UI can speak it; call continues | reply text returned, audio_b64=None, tts_error=True; call state unchanged | PASS |
-| DR06 | Call drops mid-order (draft, before read-back): caller hangs up with two lines in the draft | draft cancelled; nothing in the outbox; nothing sent to the OMS | end_reason=CALLER_HANGUP; draft status=CANCELLED; outbox orders=0; OMS calls=0 | PASS |
-| DR07 | Call drops after read-back, before the yes: caller hangs up after hearing the summary | same as DR06: an unconfirmed order is never committed | summary read (v1) but no yes -> draft CANCELLED; outbox orders=0 | PASS |
+| DR06 | Call drops mid-order (draft, before read-back): caller hangs up with two lines in the draft | draft cancelled; nothing in the outbox; nothing sent to the OMS; one callback task so a rep or the next campaign run follows up | end_reason=CALLER_HANGUP; draft status=CANCELLED; outbox orders=0; OMS calls=0; callback tasks=1 | PASS |
+| DR07 | Call drops after read-back, before the yes: caller hangs up after hearing the summary | same as DR06: an unconfirmed order is never committed | summary read (v1) but no yes -> draft CANCELLED; outbox orders=0; callback tasks=1 | PASS |
 | DR08 | Duplicate confirm: the model calls confirm_order twice | second call refused; exactly one order and one OMS receipt | second confirm -> ['NOT_DRAFT']; orders=1; OMS receipts=1 | PASS |
 | DR09 | OMS unreachable at confirm: OMS times out on every attempt (before accepting) | order is kept as PENDING_SYNC (captured, not lost), agent says 'captured / will be sent'; a later retry delivers it once | after outage: PENDING_SYNC; after retry_pending: ACCEPTED_BY_OMS; OMS receipts=1 | PASS |
 | DR10 | OMS accepts but the reply is lost: timeout AFTER the OMS stored the order, then retries | idempotency key makes retries harmless: one OMS record, order ACCEPTED_BY_OMS | OMS calls=2, distinct records=1, status=ACCEPTED_BY_OMS | PASS |
@@ -87,18 +87,18 @@ Invariants checked after every scenario and drill: no order above stock; no orde
 
 ## Metrics from the event log
 
-- Calls: 53  Turns: 152
-- Order conversion: 39.6%  Escalation rate: 7.5%
-- ASR low-confidence rate: 6.6%  Guard blocks: 3
+- Calls: 54  Turns: 153
+- Order conversion: 38.9%  Escalation rate: 7.4%
+- ASR low-confidence rate: 6.5%  Guard blocks: 3
 - Tool error rate: 8.5%  Errors by code: {'EXCEEDS_STOCK': 7, 'UNIT_CLARIFICATION_REQUIRED': 2, 'READBACK_REQUIRED': 2, 'NOT_EXPLICIT': 1, 'IDENTITY_NOT_VERIFIED': 3, 'INVALID_QUANTITY': 3, 'UNKNOWN_TOOL': 1, 'BAD_ARGUMENTS': 1, 'NOT_DRAFT': 1}
-- Provider errors: LLM 5/389, STT 3, TTS 2
+- Provider errors: LLM 11/397, STT 3, TTS 2
 - OMS outbox: pending_sync=0  by status {'ACCEPTED_BY_OMS': 16}
 
 | Stage | n | p50 ms | p95 ms |
 |---|---|---|---|
-| turn | 152 | 1.26 | 3.61 |
-| llm_call | 389 | 0.0 | 0.01 |
-| tool_call | 246 | 0.15 | 1.72 |
+| turn | 153 | 1.68 | 3.52 |
+| llm_call | 397 | 0.0 | 0.01 |
+| tool_call | 247 | 0.12 | 1.73 |
 | stt_call | 1 | 0.01 | 0.01 |
 | tts_call | 6 | 0.0 | 0.01 |
 

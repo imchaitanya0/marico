@@ -13,7 +13,7 @@ from app.core.identity import IdentityGate
 from app.core.inventory import InventoryProvider
 from app.core.oms import Outbox
 from app.core.order import OrderBuilder, OrderStatus
-from app.core.tasks import TaskStore
+from app.core.tasks import TaskStore, TaskType
 
 
 class CallState(str, Enum):
@@ -112,8 +112,14 @@ class CallSession:
         """Terminal. An unconfirmed draft is cancelled, never committed."""
         if self.call_state is CallState.ENDED:
             return
+        dropped_mid_order = False
         if self.builder is not None and self.builder.status is OrderStatus.DRAFT:
+            dropped_mid_order = reason == "CALLER_HANGUP" and bool(self.builder.order.lines)
             self.builder.cancel(f"call ended: {reason}")
+        if dropped_mid_order and not any(t.call_id == self.call_id and t.type is TaskType.CALLBACK for t in self.tasks.all()):
+            # architecture 9 / 13.8: a dropped call goes to a callback; the half-built order is NOT committed
+            t = self.tasks.create_callback(self.retailer_id, self.call_id, self.now, None, "call dropped mid-order; draft cancelled, nothing committed")
+            self.emit("task_created", task_type="CALLBACK", task_id=t.task_id, cause="CALL_DROPPED")
         self.call_state = CallState.ENDED
         self.end_reason = reason
         self.emit("call_ended", outcome=reason)

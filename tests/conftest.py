@@ -70,3 +70,8 @@ def pg_backend(pg_url):
     yield
     use_db_backend(None)
     temps.cleanup()
+
+
+@pytest.fixture(autouse=True)
+def _no_llm_retry_sleep(monkeypatch):
+    monkeypatch.setattr("app.agent.engine.LLM_RETRY_DELAY", 0)

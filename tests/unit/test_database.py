@@ -268,7 +268,8 @@ def test_dnc_retailer_call_is_recorded_as_blocked(db):
 def test_http_api_reads_the_database(db):
     st = _stack(db, [tool("verify_identity", result="confirmed"), say("ok"), tool("create_callback", note="later"), tool("end_call"), say("bye")])
     c = TestClient(create_app(st.service, st))
-    assert c.get("/api/db/health").json()["tables"]["retailers"] == 100
+    h = c.get("/api/db/health").json()
+    assert h["tables"]["retailers"] == 100 and h["engine"] == "postgresql" and h["version"].split(".")[0].isdigit()
     cid = c.post("/api/calls", json={"retailer_id": "R003"}).json()["call_id"]
     c.post(f"/api/calls/{cid}/text", json={"text": "haan"})
     assert c.post(f"/api/calls/{cid}/text", json={"text": "baad mein"}).json()["ended"]

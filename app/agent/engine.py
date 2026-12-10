@@ -12,6 +12,8 @@ from app.agent.prompts import system_prompt
 from app.agent.session import CallSession, CallState, ConvState
 from app.agent.tools import ToolLayer
 
+LLM_RETRY_DELAY = 0.6  # seconds before the single retry of a failed model request (architecture 9); tests set it to 0
+
 # Opening lines always disclose the AI and ask only "am I speaking with the owner of <shop>".
 # PROVISIONAL wording: needs native-speaker review before any real call.
 GREETINGS = {
@@ -130,13 +132,21 @@ class Agent:
         s = self.session
         repaired, retries = False, 0
         for _ in range(self.max_steps):
-            t0, provider = time.monotonic(), type(self.llm).__name__
-            try:
-                raw = self.llm.complete([{"role": "system", "content": system_prompt(s)}, *self.messages])
-            except LLMError:
-                s.emit("llm_call", provider=provider, outcome="error", latency_ms=round((time.monotonic() - t0) * 1000, 2))
+            raw = None
+            for attempt in (1, 2):  # one retry: a single transient provider error must not cost the retailer a turn
+                t0, provider = time.monotonic(), type(self.llm).__name__
+                try:
+                    raw = self.llm.complete([{"role": "system", "content": system_prompt(s)}, *self.messages])
+                except LLMError:
+                    s.emit("llm_call", provider=provider, outcome="error", attempt=attempt,
+                           latency_ms=round((time.monotonic() - t0) * 1000, 2))
+                    if attempt == 1:
+                        time.sleep(LLM_RETRY_DELAY)
+                    continue
+                s.emit("llm_call", provider=provider, outcome="ok", latency_ms=round((time.monotonic() - t0) * 1000, 2))
+                break
+            if raw is None:
                 return self._llm_failed()
-            s.emit("llm_call", provider=provider, outcome="ok", latency_ms=round((time.monotonic() - t0) * 1000, 2))
             self._llm_failures = 0
             action = parse_action(raw)
             if action is None:

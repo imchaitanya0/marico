@@ -14,6 +14,8 @@ A retailer is callable only if **every** gate passes, checked in this order:
 6. Under the contact-frequency limits (**default** 2 attempts/day, 4/week).
 7. Retry spacing: after no-answer or busy, wait (**default** 60 min); a dropped call becomes a callback task instead of a blind redial.
 
+The daily list is available at `GET /api/campaign/call-list?at=<time>`; it reads the real call history from PostgreSQL (`calls` table), so a retailer already contacted today, or retried too soon, disappears from the list.
+
 **Who first.** Among callable retailers, rank by
 `score = typical_order_value x min(days since most recent order / purchase cycle, 2)`
 (overdue ratio capped at 2 so one lapsed outlet cannot crowd out everything).
@@ -55,6 +57,7 @@ Hard stops in `app/core/order.py`: positive integer quantity; unit must be a pie
 | Complaint (e.g. wrong quantity last time) | Acknowledges, does not argue | COMPLAINT task, due in 24 h |
 | Three unclear speech turns in a row | Ends politely, human follows up | ESCALATION task |
 | Model/provider failing repeatedly (3 in a row) | Safe re-ask line | CALLBACK task |
+| Caller hangs up mid-order | Draft cancelled, nothing committed | CALLBACK task ("call dropped mid-order") |
 | Language with no voice support (Assamese) | Speaks Hindi with consent, offers a callback | language_fallback event |
 
 Non-order outcomes **never create an order**: busy/callback (CS02), complaint (CS06), human request (CS10), not interested (CS09), do not call (CS16), market insight (CS19). Wrong person (CS15) discloses nothing.

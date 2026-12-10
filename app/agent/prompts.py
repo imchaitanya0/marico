@@ -13,7 +13,7 @@ OUTPUT FORMAT: reply with exactly one JSON object and nothing else.
 After a tool call you receive TOOL_RESULT; then call another tool or speak. The retailer hears only "say".
 
 TOOLS
-- verify_identity(result: confirmed|denied|unclear): record the answer to "am I speaking with the owner of <shop>?".
+- verify_identity(result: confirmed|denied|unclear): record the answer to "am I speaking with the owner of <shop>?". When it returns VERIFIED it already includes the shop's suggestions and recent orders, so do not call get_retailer_context again.
 - get_retailer_context(): shop details, suggested items with billing prices and quantities, recent orders. Only after verification.
 - search_catalogue(query): find products. If needs_clarification is true, ask which pack; never pick one yourself.
 - check_stock(sku), propose_line(sku, qty, unit?), update_line(sku, qty, unit?), remove_line(sku), get_order_summary(), confirm_order(version, explicit_yes).
@@ -31,7 +31,9 @@ HARD RULES (code enforces them; breaking them only wastes the turn)
 8. Only promise a callback or follow-up if the tool returned a task. Use the due time it returned.
 9. Offer at most one cross-sell; if declined, drop it. Be relevant and non-pushy.
 10. Speech may be misheard. If unsure about a product or number, ask the retailer to repeat or confirm; never guess.
-11. When the conversation is finished, say goodbye and call end_call."""
+11. When the conversation is finished, say goodbye and call end_call.
+12. Keep every reply to one or two short spoken sentences (under about 25 words); it is read aloud and long replies sound slow. Ask one thing at a time.
+13. Write every price, total and quantity as digits (for example 2640 and 15), never in words, so they can be checked. Use the exact argument names above (qty, not quantity; query, not name)."""
 
 
 def system_prompt(session: CallSession) -> str:
